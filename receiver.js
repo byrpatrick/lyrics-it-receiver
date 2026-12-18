@@ -376,26 +376,58 @@
     });
   }
 
+  window.addEventListener("error", (ev) => {
+    if (!state && els.artist) {
+      els.artist.textContent = "JS Error: " + (ev.message || "unknown");
+    }
+  });
+
   if (new URLSearchParams(window.location.search).get("demo") === "1") {
     startDemoMode();
   } else if (window.cast && window.cast.framework) {
-    const context = window.cast.framework.CastReceiverContext.getInstance();
-    playerManager = context.getPlayerManager();
+    try {
+      els.artist.textContent = "Initializing Cast...";
+      const context = window.cast.framework.CastReceiverContext.getInstance();
+      playerManager = context.getPlayerManager();
 
-    context.addCustomMessageListener(KARAOKE_NAMESPACE, (event) => {
-      try {
-        const data = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
-        if (data) applyPayload(data);
-      } catch (err) {
-        console.warn("Invalid karaoke payload:", err);
+      const options = new window.cast.framework.CastReceiverOptions();
+      options.disableIdleTimeout = true;
+      options.customNamespaces = {};
+      const msgType =
+        window.cast.framework.system &&
+        window.cast.framework.system.MessageType &&
+        window.cast.framework.system.MessageType.STRING
+          ? window.cast.framework.system.MessageType.STRING
+          : "STRING";
+      options.customNamespaces[KARAOKE_NAMESPACE] = msgType;
+
+      context.addCustomMessageListener(KARAOKE_NAMESPACE, (event) => {
+        try {
+          const data = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+          if (data) applyPayload(data);
+        } catch (err) {
+          console.warn("Invalid karaoke payload:", err);
+        }
+      });
+
+      const sysEvents = window.cast.framework.system && window.cast.framework.system.EventType;
+      if (sysEvents && sysEvents.READY) {
+        context.addEventListener(sysEvents.READY, () => {
+          if (!state) els.artist.textContent = "Ready to Cast · v2";
+        });
       }
-    });
+      if (sysEvents && sysEvents.SENDER_CONNECTED) {
+        context.addEventListener(sysEvents.SENDER_CONNECTED, () => {
+          if (!state) els.artist.textContent = "iPhone Connected · Loading...";
+        });
+      }
 
-    const options = new window.cast.framework.CastReceiverOptions();
-    options.disableIdleTimeout = false;
-    options.customNamespaces = {};
-    options.customNamespaces[KARAOKE_NAMESPACE] = window.cast.framework.system.MessageType.STRING;
-    context.start(options);
+      context.start(options);
+    } catch (err) {
+      els.artist.textContent = "Cast Init Error: " + (err && err.message ? err.message : String(err));
+    }
+  } else {
+    els.artist.textContent = "Cast SDK missing";
   }
 
   requestAnimationFrame(tick);
