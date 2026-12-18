@@ -6,7 +6,16 @@
   const els = {
     stage: document.getElementById("stage"),
     topBadge: document.getElementById("top-badge"),
+    vizBadgeText: document.getElementById("viz-badge-text"),
+    badgeDivider: document.getElementById("badge-divider"),
     langBadgeText: document.getElementById("lang-badge-text"),
+    visualizerCanvas: document.getElementById("visualizer-canvas"),
+    demoDock: document.getElementById("demo-dock"),
+    dockPlay: document.getElementById("dock-play"),
+    dockFileBtn: document.getElementById("dock-file-btn"),
+    dockMicBtn: document.getElementById("dock-mic-btn"),
+    dockFsBtn: document.getElementById("dock-fs-btn"),
+    dockFileInput: document.getElementById("dock-file-input"),
     artworkImg: document.getElementById("artwork-img"),
     artworkPlaceholder: document.getElementById("artwork-placeholder"),
     artist: document.getElementById("track-artist"),
@@ -25,6 +34,58 @@
   let rowElements = [];
   let playerManager = null;
   let demoStartEpoch = null;
+  let demoPaused = false;
+  let demoPausedOffset = 0;
+  let demoAudioEl = null;
+  let demoAudioCtx = null;
+  let demoMicStream = null;
+  let dockIdleTimer = null;
+  let currentLangBadge = null;
+  let currentVizLabel = "Bars & Waves";
+  let visualizer = null;
+
+  function updateTopBadge() {
+    const hasViz = currentVizLabel && currentVizLabel !== "Off";
+    const hasLang = Boolean(currentLangBadge);
+    if (!hasViz && !hasLang) {
+      els.topBadge.classList.add("hidden");
+      return;
+    }
+    els.topBadge.classList.remove("hidden");
+    if (hasViz) {
+      els.vizBadgeText.textContent = currentVizLabel;
+      els.vizBadgeText.classList.remove("hidden");
+    } else {
+      els.vizBadgeText.classList.add("hidden");
+    }
+    if (hasLang) {
+      els.langBadgeText.textContent = currentLangBadge;
+      els.langBadgeText.classList.remove("hidden");
+    } else {
+      els.langBadgeText.classList.add("hidden");
+    }
+    if (hasViz && hasLang) {
+      els.badgeDivider.classList.remove("hidden");
+    } else {
+      els.badgeDivider.classList.add("hidden");
+    }
+  }
+
+  function updateDemoDockHighlight(modeId) {
+    if (!els.demoDock) return;
+    const buttons = els.demoDock.querySelectorAll("[data-viz]");
+    for (let i = 0; i < buttons.length; i++) {
+      buttons[i].classList.toggle("active", buttons[i].getAttribute("data-viz") === modeId);
+    }
+  }
+
+  if (window.LyricsItVisualizer && els.visualizerCanvas) {
+    visualizer = window.LyricsItVisualizer.create(els.visualizerCanvas, (mode) => {
+      currentVizLabel = mode ? mode.label : "Off";
+      updateTopBadge();
+      if (mode) updateDemoDockHighlight(mode.id);
+    });
+  }
 
   function formatDuration(seconds) {
     if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
@@ -43,6 +104,7 @@
       root.setProperty("--primary-text", payload.theme.primaryText || "#F5F2EB");
       root.setProperty("--secondary-text", payload.theme.secondaryText || "#8B91A0");
       root.setProperty("--accent", payload.theme.accent || "#F5A623");
+      if (visualizer) visualizer.setTheme(payload.theme);
     }
 
     const typo = payload.typography || {};
@@ -91,12 +153,8 @@
       els.artworkPlaceholder.classList.remove("hidden");
     }
 
-    if (payload.translationLanguageBadge) {
-      els.langBadgeText.textContent = payload.translationLanguageBadge;
-      els.topBadge.classList.remove("hidden");
-    } else {
-      els.topBadge.classList.add("hidden");
-    }
+    currentLangBadge = payload.translationLanguageBadge || null;
+    updateTopBadge();
   }
 
   function hasValidTranslation(payload, expectedCount) {
@@ -250,8 +308,13 @@
   }
 
   function getCurrentPlaybackTime() {
+    if (demoAudioEl) {
+      return Number.isFinite(demoAudioEl.currentTime) ? demoAudioEl.currentTime : 0;
+    }
     if (demoStartEpoch !== null) {
-      const elapsed = (performance.now() - demoStartEpoch) / 1000;
+      const elapsed = demoPaused
+        ? demoPausedOffset
+        : (performance.now() - demoStartEpoch) / 1000;
       const dur = (state && state.duration) || 30;
       return elapsed % dur;
     }
@@ -260,9 +323,22 @@
     return Number.isFinite(t) && t >= 0 ? t : 0;
   }
 
+  function isCurrentlyPlaying() {
+    if (demoAudioEl) return !demoAudioEl.paused;
+    if (demoStartEpoch !== null) return !demoPaused;
+    if (!playerManager) return false;
+    const ps = playerManager.getPlayerState();
+    return ps === "PLAYING" || ps === "BUFFERING";
+  }
+
   function tick() {
+    const current = getCurrentPlaybackTime();
+    const playing = isCurrentlyPlaying();
+    if (visualizer) {
+      visualizer.render(playing || demoStartEpoch !== null ? current : performance.now() / 1000, playing);
+    }
+
     if (state) {
-      const current = getCurrentPlaybackTime();
       const duration = Math.max(state.duration || 0, current, 0);
       const pct = duration > 0 ? Math.min(Math.max((current / duration) * 100, 0), 100) : 0;
       els.progressFill.style.width = `${pct.toFixed(2)}%`;
@@ -313,8 +389,15 @@
     const prevWordByWord = state && state.typography ? state.typography.wordByWordHighlight : false;
     const prevFontSize = state && state.typography ? state.typography.fontSize : 0;
 
+    const prevTrackID = state ? state.trackID : null;
     state = payload;
     applyThemeAndTypography(payload);
+    if (visualizer && payload.trackID && payload.trackID !== prevTrackID) {
+      visualizer.setTrackSeed(payload.trackID);
+    }
+    if (visualizer && payload.visualizerMode) {
+      visualizer.setModeById(payload.visualizerMode, payload.visualizerMode !== "auto");
+    }
     renderMetadata(payload);
     if (needsDOMRebuild) {
       rebuildLyricsDOM(payload);
@@ -330,8 +413,143 @@
     }
   }
 
+  function bumpDemoDock() {
+    if (!els.demoDock) return;
+    els.demoDock.classList.remove("dock-idle");
+    if (dockIdleTimer) clearTimeout(dockIdleTimer);
+    dockIdleTimer = setTimeout(() => {
+      if (els.demoDock) els.demoDock.classList.add("dock-idle");
+    }, 4500);
+  }
+
+  function toggleDemoPlayback() {
+    if (demoAudioEl) {
+      if (demoAudioEl.paused) {
+        demoAudioEl.play();
+        if (els.dockPlay) els.dockPlay.textContent = "Pause";
+      } else {
+        demoAudioEl.pause();
+        if (els.dockPlay) els.dockPlay.textContent = "Play";
+      }
+      return;
+    }
+    if (!demoPaused) {
+      demoPausedOffset = (performance.now() - demoStartEpoch) / 1000;
+      demoPaused = true;
+      if (els.dockPlay) els.dockPlay.textContent = "Play";
+    } else {
+      demoStartEpoch = performance.now() - demoPausedOffset * 1000;
+      demoPaused = false;
+      if (els.dockPlay) els.dockPlay.textContent = "Pause";
+    }
+  }
+
+  function setupDemoControls() {
+    if (!els.demoDock) return;
+    els.demoDock.classList.remove("hidden");
+    bumpDemoDock();
+
+    window.addEventListener("mousemove", bumpDemoDock);
+    window.addEventListener("keydown", (e) => {
+      bumpDemoDock();
+      if (e.key === "1" && visualizer) visualizer.setModeByIndex(0, true);
+      else if (e.key === "2" && visualizer) visualizer.setModeByIndex(1, true);
+      else if (e.key === "3" && visualizer) visualizer.setModeByIndex(2, true);
+      else if (e.key === "4" && visualizer) visualizer.setModeByIndex(3, true);
+      else if (e.key === "0" && visualizer) visualizer.setModeById("off", true);
+      else if (e.code === "Space") {
+        e.preventDefault();
+        toggleDemoPlayback();
+      } else if (e.key === "f" || e.key === "F") {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+        else document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    const vizButtons = els.demoDock.querySelectorAll("[data-viz]");
+    for (let i = 0; i < vizButtons.length; i++) {
+      vizButtons[i].addEventListener("click", (ev) => {
+        const modeId = ev.currentTarget.getAttribute("data-viz");
+        if (visualizer && modeId) visualizer.setModeById(modeId, true);
+      });
+    }
+
+    if (els.dockPlay) els.dockPlay.addEventListener("click", toggleDemoPlayback);
+
+    if (els.dockFsBtn) {
+      els.dockFsBtn.addEventListener("click", () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+        else document.exitFullscreen().catch(() => {});
+      });
+    }
+
+    if (els.dockFileBtn && els.dockFileInput) {
+      els.dockFileBtn.addEventListener("click", () => els.dockFileInput.click());
+      els.dockFileInput.addEventListener("change", (ev) => {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        if (demoAudioEl) {
+          demoAudioEl.pause();
+        }
+        const audio = new Audio(url);
+        audio.crossOrigin = "anonymous";
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx && visualizer) {
+          if (!demoAudioCtx) demoAudioCtx = new AudioCtx();
+          if (demoAudioCtx.state === "suspended") demoAudioCtx.resume();
+          const source = demoAudioCtx.createMediaElementSource(audio);
+          const analyser = demoAudioCtx.createAnalyser();
+          analyser.fftSize = 256;
+          source.connect(analyser);
+          analyser.connect(demoAudioCtx.destination);
+          visualizer.attachAnalyser(analyser);
+        }
+        demoAudioEl = audio;
+        audio.addEventListener("loadedmetadata", () => {
+          if (state) {
+            state.duration = audio.duration || state.duration;
+            state.title = file.name.replace(/\.[^/.]+$/, "");
+            state.artist = "Local Audio";
+            renderMetadata(state);
+          }
+        });
+        audio.play();
+        if (els.dockPlay) els.dockPlay.textContent = "Pause";
+      });
+    }
+
+    if (els.dockMicBtn) {
+      els.dockMicBtn.addEventListener("click", () => {
+        if (demoMicStream) {
+          demoMicStream.getTracks().forEach((tr) => tr.stop());
+          demoMicStream = null;
+          if (visualizer) visualizer.attachAnalyser(null);
+          els.dockMicBtn.classList.remove("active");
+          return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+        navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+          demoMicStream = stream;
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx && visualizer) {
+            if (!demoAudioCtx) demoAudioCtx = new AudioCtx();
+            if (demoAudioCtx.state === "suspended") demoAudioCtx.resume();
+            const source = demoAudioCtx.createMediaStreamSource(stream);
+            const analyser = demoAudioCtx.createAnalyser();
+            analyser.fftSize = 256;
+            source.connect(analyser);
+            visualizer.attachAnalyser(analyser);
+          }
+          els.dockMicBtn.classList.add("active");
+        }).catch(() => {});
+      });
+    }
+  }
+
   function startDemoMode() {
     demoStartEpoch = performance.now();
+    setupDemoControls();
     applyPayload({
       version: 1,
       trackID: "demo",

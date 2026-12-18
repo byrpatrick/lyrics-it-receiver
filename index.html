@@ -12,9 +12,13 @@
 
   <main id="stage" class="stage mode-centered">
     <div id="ambient-glow" class="ambient-glow"></div>
+    <canvas id="visualizer-canvas" class="visualizer-canvas" aria-hidden="true"></canvas>
+    <div class="visualizer-scrim" aria-hidden="true"></div>
 
-    <div id="top-badge" class="top-badge hidden">
-      <span id="lang-badge-text"></span>
+    <div id="top-badge" class="top-badge">
+      <span id="viz-badge-text" class="viz-badge-text">Bars &amp; Waves</span>
+      <span id="badge-divider" class="badge-divider hidden">·</span>
+      <span id="lang-badge-text" class="hidden"></span>
       <svg class="tv-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <rect x="2" y="4" width="20" height="14" rx="2" />
         <line x1="8" y1="21" x2="16" y2="21" />
@@ -55,8 +59,23 @@
         <div id="lyrics-list" class="lyrics-list"></div>
       </div>
     </section>
+
+    <div id="demo-dock" class="demo-dock hidden" role="toolbar" aria-label="Visualizer controls">
+      <button type="button" class="dock-btn" data-viz="bars">1 Bars &amp; Waves</button>
+      <button type="button" class="dock-btn" data-viz="oscilloscope">2 Oscilloscope</button>
+      <button type="button" class="dock-btn" data-viz="alchemy">3 Alchemy</button>
+      <button type="button" class="dock-btn" data-viz="storm">4 Rock Storm</button>
+      <button type="button" class="dock-btn" data-viz="off">0 Off</button>
+      <span class="dock-sep"></span>
+      <button type="button" id="dock-play" class="dock-btn">Pause</button>
+      <button type="button" id="dock-file-btn" class="dock-btn">Load Audio</button>
+      <button type="button" id="dock-mic-btn" class="dock-btn">Live Mic</button>
+      <button type="button" id="dock-fs-btn" class="dock-btn">Fullscreen</button>
+      <input id="dock-file-input" type="file" accept="audio/*" class="hidden" />
+    </div>
   </main>
 
+  <script src="visualizer.js"></script>
   <script src="receiver.js"></script>
 </body>
 </html>
