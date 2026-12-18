@@ -392,14 +392,6 @@
 
       const options = new window.cast.framework.CastReceiverOptions();
       options.disableIdleTimeout = true;
-      options.customNamespaces = {};
-      const msgType =
-        window.cast.framework.system &&
-        window.cast.framework.system.MessageType &&
-        window.cast.framework.system.MessageType.STRING
-          ? window.cast.framework.system.MessageType.STRING
-          : "STRING";
-      options.customNamespaces[KARAOKE_NAMESPACE] = msgType;
 
       context.addCustomMessageListener(KARAOKE_NAMESPACE, (event) => {
         try {
@@ -413,12 +405,12 @@
       const sysEvents = window.cast.framework.system && window.cast.framework.system.EventType;
       if (sysEvents && sysEvents.READY) {
         context.addEventListener(sysEvents.READY, () => {
-          if (!state) els.artist.textContent = "Ready to Cast · v2";
+          if (!state) els.artist.textContent = "Ready to Cast";
         });
       }
       if (sysEvents && sysEvents.SENDER_CONNECTED) {
         context.addEventListener(sysEvents.SENDER_CONNECTED, () => {
-          if (!state) els.artist.textContent = "iPhone Connected · Loading...";
+          if (!state) els.artist.textContent = "Connected · Loading track...";
         });
       }
 
