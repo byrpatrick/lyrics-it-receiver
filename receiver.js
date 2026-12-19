@@ -343,6 +343,7 @@
         "--border-subtle",
         payload.theme.isDark === false ? "rgba(0, 0, 0, 0.12)" : "rgba(255, 255, 255, 0.13)"
       );
+      els.stage.classList.toggle("theme-light", payload.theme.isDark === false);
       if (visualizer) visualizer.setTheme(payload.theme);
     }
 
@@ -588,17 +589,6 @@
     const lineSpan = Math.max(bounds.end - bounds.start, MIN_LINE_DURATION);
     const lineProgress = Math.min(Math.max((effectiveTime - bounds.start) / lineSpan, 0), 1);
 
-    if (currentLayout === "terminal" && currentLyricsStyle !== "sentenceBox" && currentLyricsStyle !== "wordBox") {
-      const text = item.primaryText;
-      const splitAt = Math.max(1, Math.min(text.length, Math.round(text.length * lineProgress)));
-      item.primaryEl.classList.remove("liquid-sweep-text");
-      item.primaryEl.innerHTML =
-        escapeHTML(text.slice(0, splitAt)) +
-        '<span class="terminal-block-cursor"></span>' +
-        '<span style="opacity:0.55">' + escapeHTML(text.slice(splitAt)) + "</span>";
-      return;
-    }
-
     if (currentLyricsStyle === "sentenceBox") {
       item.primaryEl.classList.remove("liquid-sweep-text");
       if (item.primaryEl.textContent !== item.primaryText) {
@@ -611,7 +601,8 @@
       const text = item.primaryText;
       const chars = Math.max(1, Math.min(text.length, Math.ceil(text.length * Math.min(1, lineProgress * 1.15))));
       item.primaryEl.classList.remove("liquid-sweep-text");
-      item.primaryEl.innerHTML = escapeHTML(text.slice(0, chars)) + '<span class="typewriter-cursor"></span>';
+      const cursorClass = currentLayout === "terminal" ? "terminal-block-cursor" : "typewriter-cursor";
+      item.primaryEl.innerHTML = escapeHTML(text.slice(0, chars)) + '<span class="' + cursorClass + '"></span>';
       return;
     }
 
@@ -825,6 +816,29 @@
     else demoStartEpoch = performance.now() - target * 1000;
   }
 
+  function toggleFullscreen() {
+    const action = !document.fullscreenElement
+      ? document.documentElement.requestFullscreen()
+      : document.exitFullscreen();
+    if (action && typeof action.catch === "function") {
+      action.catch((err) => console.warn("Fullscreen toggle failed:", err));
+    }
+  }
+
+  function connectDemoAnalyser(createSource) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx || !visualizer) return;
+    if (!demoAudioCtx) demoAudioCtx = new AudioCtx();
+    if (demoAudioCtx.state === "suspended") {
+      demoAudioCtx.resume().catch((err) => console.warn("AudioContext resume failed:", err));
+    }
+    const source = createSource(demoAudioCtx);
+    const analyser = demoAudioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    source.connect(analyser);
+    return analyser;
+  }
+
   function setupDemoControls() {
     if (!els.demoDock) return;
     els.demoDock.classList.remove("hidden");
@@ -847,8 +861,7 @@
       } else if (e.key === "ArrowLeft") {
         seekDemoBy(-5);
       } else if (e.key === "f" || e.key === "F") {
-        if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
-        else document.exitFullscreen().catch(() => {});
+        toggleFullscreen();
       }
     });
 
@@ -893,13 +906,7 @@
     if (els.hudPlay) els.hudPlay.addEventListener("click", toggleDemoPlayback);
     if (els.hudPrev) els.hudPrev.addEventListener("click", () => seekDemoBy(-10));
     if (els.hudNext) els.hudNext.addEventListener("click", () => seekDemoBy(10));
-
-    if (els.dockFsBtn) {
-      els.dockFsBtn.addEventListener("click", () => {
-        if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
-        else document.exitFullscreen().catch(() => {});
-      });
-    }
+    if (els.dockFsBtn) els.dockFsBtn.addEventListener("click", toggleFullscreen);
 
     if (els.dockFileBtn && els.dockFileInput) {
       els.dockFileBtn.addEventListener("click", () => els.dockFileInput.click());
@@ -910,14 +917,8 @@
         if (demoAudioEl) demoAudioEl.pause();
         const audio = new Audio(url);
         audio.crossOrigin = "anonymous";
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (AudioCtx && visualizer) {
-          if (!demoAudioCtx) demoAudioCtx = new AudioCtx();
-          if (demoAudioCtx.state === "suspended") demoAudioCtx.resume();
-          const source = demoAudioCtx.createMediaElementSource(audio);
-          const analyser = demoAudioCtx.createAnalyser();
-          analyser.fftSize = 256;
-          source.connect(analyser);
+        const analyser = connectDemoAnalyser((ctx) => ctx.createMediaElementSource(audio));
+        if (analyser && demoAudioCtx) {
           analyser.connect(demoAudioCtx.destination);
           visualizer.attachAnalyser(analyser);
         }
@@ -930,7 +931,7 @@
             renderMetadataAndUpNext(state);
           }
         });
-        audio.play();
+        audio.play().catch((err) => console.warn("Local demo audio play failed:", err));
       });
     }
 
@@ -946,18 +947,10 @@
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
         navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
           demoMicStream = stream;
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (AudioCtx && visualizer) {
-            if (!demoAudioCtx) demoAudioCtx = new AudioCtx();
-            if (demoAudioCtx.state === "suspended") demoAudioCtx.resume();
-            const source = demoAudioCtx.createMediaStreamSource(stream);
-            const analyser = demoAudioCtx.createAnalyser();
-            analyser.fftSize = 256;
-            source.connect(analyser);
-            visualizer.attachAnalyser(analyser);
-          }
+          const analyser = connectDemoAnalyser((ctx) => ctx.createMediaStreamSource(stream));
+          if (analyser) visualizer.attachAnalyser(analyser);
           els.dockMicBtn.classList.add("active");
-        }).catch(() => {});
+        }).catch((err) => console.warn("Microphone permission denied or unavailable:", err));
       });
     }
   }

@@ -7,6 +7,15 @@
   --accent: #F5A623;
   --accent-contrast: #101116;
   --border-subtle: rgba(255, 255, 255, 0.12);
+  --panel-bg: rgba(20, 23, 34, 0.78);
+  --pill-bg: rgba(20, 23, 34, 0.78);
+  --wave-unplayed: rgba(255, 255, 255, 0.2);
+  --scrim-inner: rgba(4, 5, 10, 0.36);
+  --scrim-outer: rgba(4, 5, 10, 0.72);
+  --sweep-dim: rgba(255, 255, 255, 0.36);
+  --term-bg: #0B0E14;
+  --term-chrome-bg: rgba(14, 17, 24, 0.95);
+  --term-pane-bg: rgba(8, 10, 15, 0.88);
   --lyric-size: 46px;
   --lyric-weight: 700;
   --lyric-stretch: normal;
@@ -84,8 +93,20 @@ html, body {
   pointer-events: none;
   z-index: 2;
   opacity: 0;
-  background: radial-gradient(circle at 50% 45%, rgba(4, 5, 10, 0.38) 0%, rgba(4, 5, 10, 0.72) 85%);
+  background: radial-gradient(circle at 50% 45%, var(--scrim-inner) 0%, var(--scrim-outer) 85%);
   transition: opacity 0.4s ease;
+}
+
+.stage.theme-light {
+  --panel-bg: rgba(255, 255, 255, 0.84);
+  --pill-bg: rgba(255, 255, 255, 0.88);
+  --wave-unplayed: rgba(22, 23, 28, 0.18);
+  --scrim-inner: rgba(247, 245, 240, 0.45);
+  --scrim-outer: rgba(234, 229, 220, 0.78);
+  --sweep-dim: rgba(22, 23, 28, 0.34);
+  --term-bg: #F5F3EE;
+  --term-chrome-bg: rgba(238, 234, 226, 0.96);
+  --term-pane-bg: rgba(255, 255, 255, 0.88);
 }
 
 .layout-center .bg-canvas,
@@ -150,8 +171,8 @@ html, body {
   padding: 0 20px;
   align-items: center;
   gap: 16px;
-  background: rgba(14, 17, 24, 0.94);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--term-chrome-bg);
+  border-bottom: 1px solid var(--border-subtle);
   font-family: var(--mono-font);
   font-size: 13px;
 }
@@ -229,7 +250,7 @@ html, body {
   gap: 8px;
   padding: 8px 14px;
   border-radius: 999px;
-  background: rgba(20, 23, 34, 0.72);
+  background: var(--pill-bg);
   border: 1px solid var(--border-subtle);
   color: var(--primary-text);
   font-size: 13px;
@@ -252,7 +273,7 @@ html, body {
   gap: 12px;
   padding: 8px 14px 8px 9px;
   border-radius: 999px;
-  background: rgba(20, 23, 34, 0.8);
+  background: var(--pill-bg);
   border: 1px solid var(--border-subtle);
   max-width: 340px;
 }
@@ -332,9 +353,9 @@ html, body {
   position: relative;
   overflow: hidden;
   border-radius: 24px;
-  background: rgba(20, 23, 34, 0.72);
+  background: var(--panel-bg);
   border: 1px solid var(--border-subtle);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.32);
 }
 
 .stage-canvas {
@@ -478,6 +499,7 @@ html, body {
    AUTO-HIDING TRANSPORT CONTROLS + PROGRESS / WAVE BAR
    ============================================================ */
 .player-footer {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -485,23 +507,30 @@ html, body {
 }
 
 .controls-hud {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 14px);
+  transform: translate(-50%, 10px);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 18px;
-  max-height: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--pill-bg);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   opacity: 0;
-  overflow: hidden;
-  transform: translateY(8px);
   pointer-events: none;
-  transition: opacity 0.28s ease, transform 0.28s ease, max-height 0.28s ease;
+  z-index: 8;
+  transition: opacity 0.26s ease, transform 0.26s ease;
 }
 
 .stage.is-paused .controls-hud,
 .stage.hud-visible .controls-hud {
-  max-height: 68px;
   opacity: 1;
-  transform: translateY(0);
+  transform: translate(-50%, 0);
   pointer-events: auto;
 }
 
@@ -576,7 +605,7 @@ html, body {
   flex: 1;
   min-width: 2px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--wave-unplayed);
   transition: background-color 0.12s linear, transform 0.12s ease;
 }
 
@@ -594,7 +623,7 @@ html, body {
   width: 100%;
   height: 8px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
+  background: var(--wave-unplayed);
   overflow: hidden;
 }
 
@@ -711,8 +740,6 @@ html, body {
 
 /* Style 2: Kinetic Word Box */
 .lyrics-wordBox .lyric-row.active .lyric-primary {
-  text-transform: uppercase;
-  font-weight: 900;
   letter-spacing: -0.01em;
 }
 
@@ -734,7 +761,6 @@ html, body {
   border-radius: 16px;
   background: var(--accent);
   color: var(--accent-contrast);
-  font-weight: 900;
   box-shadow: 0 12px 38px rgba(245, 166, 35, 0.36);
 }
 
@@ -779,8 +805,8 @@ html, body {
     var(--accent) 0%,
     var(--accent) var(--sweep-pct, 0%),
     var(--primary-text) calc(var(--sweep-pct, 0%) + 6%),
-    rgba(255, 255, 255, 0.36) calc(var(--sweep-pct, 0%) + 18%),
-    rgba(255, 255, 255, 0.36) 100%
+    var(--sweep-dim) calc(var(--sweep-pct, 0%) + 18%),
+    var(--sweep-dim) 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
@@ -826,8 +852,12 @@ html, body {
   grid-area: footer;
   width: var(--split-col-w);
   align-self: start;
-  flex-direction: column-reverse;
   gap: 14px;
+}
+
+.layout-split .controls-hud {
+  bottom: auto;
+  top: calc(100% + 12px);
 }
 
 .layout-split .progress-row {
@@ -866,6 +896,10 @@ html, body {
 .layout-split.mode-no-lyrics .meta-text {
   align-items: center;
   text-align: center;
+}
+
+.layout-split.mode-no-lyrics .meta-block {
+  justify-content: center;
 }
 
 /* ============================================================
@@ -1016,11 +1050,11 @@ html, body {
    LAYOUT 4: DEVELOPER TERMINAL CONSOLE (Full-width bottom bar)
    ============================================================ */
 .layout-terminal {
-  background: #0B0E14;
+  background: var(--term-bg);
 }
 
 .layout-terminal .ambient-glow {
-  opacity: 0.25;
+  opacity: 0.22;
 }
 
 .layout-terminal .terminal-chrome {
@@ -1045,7 +1079,7 @@ html, body {
   grid-area: lyrics;
   height: 100%;
   padding: 0 3.2vw;
-  border-right: 1px solid rgba(255, 255, 255, 0.09);
+  border-right: 1px solid var(--border-subtle);
 }
 
 .layout-terminal .lyric-ts {
@@ -1057,7 +1091,7 @@ html, body {
   font-size: calc(var(--lyric-size) * 0.84);
 }
 
-.layout-terminal .lyric-row.active .lyric-primary {
+.layout-terminal:not(.lyrics-sentenceBox) .lyric-row.active .lyric-primary {
   color: var(--accent);
 }
 
@@ -1075,8 +1109,8 @@ html, body {
   flex: 1;
   min-height: 36vh;
   border-radius: 14px;
-  background: rgba(8, 10, 15, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--term-pane-bg);
+  border: 1px solid var(--border-subtle);
 }
 
 .layout-terminal .meta-block {
@@ -1149,19 +1183,32 @@ html, body {
   align-items: center;
   gap: 12px;
   padding: 10px 20px;
-  background: rgba(14, 17, 24, 0.96);
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--term-chrome-bg);
+  border-top: 1px solid var(--border-subtle);
   font-family: var(--mono-font);
 }
 
 .layout-terminal .controls-hud {
+  position: static;
+  transform: none;
+  padding: 0;
+  border: none;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   gap: 8px;
+  max-width: 0;
+  margin-right: -12px;
+  overflow: hidden;
+  transition: max-width 0.25s ease, opacity 0.25s ease, margin-right 0.25s ease;
 }
 
-.layout-terminal .stage.is-paused .controls-hud,
 .layout-terminal.is-paused .controls-hud,
 .layout-terminal.hud-visible .controls-hud {
-  max-height: 40px;
+  max-width: 140px;
+  margin-right: 0;
+  opacity: 1;
+  transform: none;
 }
 
 .layout-terminal .hud-btn {
