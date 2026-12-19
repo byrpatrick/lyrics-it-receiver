@@ -3,75 +3,185 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>lyrics-it — TV Karaoke Stage</title>
+  <title>lyrics-it — TV Studio</title>
   <link rel="stylesheet" href="styles.css" />
   <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
 </head>
 <body>
   <cast-media-player id="caf-player" aria-hidden="true"></cast-media-player>
 
-  <main id="stage" class="stage mode-centered">
-    <div id="ambient-glow" class="ambient-glow"></div>
-    <canvas id="visualizer-canvas" class="visualizer-canvas" aria-hidden="true"></canvas>
-    <div class="visualizer-scrim" aria-hidden="true"></div>
+  <main id="stage" class="stage layout-cinema surface-clean bar-wave lyrics-liquidSweep">
+    <div id="ambient-glow" class="ambient-glow" aria-hidden="true"></div>
+    <canvas id="bg-canvas" class="bg-canvas" aria-hidden="true"></canvas>
+    <div id="bg-scrim" class="bg-scrim" aria-hidden="true"></div>
+    <div class="cyber-scanlines" aria-hidden="true"></div>
 
-    <div id="top-badge" class="top-badge">
-      <span id="viz-badge-text" class="viz-badge-text">Bars &amp; Waves</span>
-      <span id="badge-divider" class="badge-divider hidden">·</span>
-      <span id="lang-badge-text" class="hidden"></span>
-      <svg class="tv-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="2" y="4" width="20" height="14" rx="2" />
-        <line x1="8" y1="21" x2="16" y2="21" />
-      </svg>
+    <!-- Terminal Window Top Chrome (visible in layout-terminal) -->
+    <header id="terminal-chrome" class="terminal-chrome">
+      <div class="term-dots" aria-hidden="true">
+        <span class="dot dot-red"></span>
+        <span class="dot dot-yellow"></span>
+        <span class="dot dot-green"></span>
+      </div>
+      <div class="term-tabs">
+        <div id="term-tab-active" class="term-tab active">♫ lyrics-it — Ready to Cast</div>
+        <div id="term-tab-next" class="term-tab hidden">up next: —</div>
+      </div>
+      <div id="term-tty" class="term-tty">lyrics-it · tty1</div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <div class="stage-body">
+      <!-- Top-Right Corner Status + Up Next Slot -->
+      <div id="corner-top-right" class="corner-top-right">
+        <div id="status-pill" class="status-pill">
+          <span id="viz-badge-text" class="viz-badge-text">Bars &amp; Waves</span>
+          <span id="badge-divider" class="badge-divider hidden">·</span>
+          <span id="lang-badge-text" class="hidden"></span>
+        </div>
+
+        <aside id="up-next-card" class="up-next-card hidden" aria-label="Up Next">
+          <div class="up-next-art-wrap">
+            <img id="up-next-art" class="up-next-art hidden" alt="Upcoming album cover" />
+            <div id="up-next-art-fallback" class="up-next-art up-next-art-fallback">♪</div>
+          </div>
+          <div class="up-next-body">
+            <div class="up-next-kicker">
+              <span class="up-next-dot"></span>
+              <span>UP NEXT</span>
+            </div>
+            <div id="up-next-title" class="up-next-title"></div>
+            <div id="up-next-sub" class="up-next-sub"></div>
+          </div>
+          <div class="up-next-chevron" aria-hidden="true">⏭</div>
+        </aside>
+      </div>
+
+      <!-- Companion / Left / Right-Terminal / Center-Cinema Visual Column -->
+      <section id="companion-col" class="companion-col">
+        <!-- Framed or Wide Visual Canvas / Album Art -->
+        <div id="visual-frame" class="visual-frame">
+          <canvas id="stage-canvas" class="stage-canvas" aria-hidden="true"></canvas>
+          <img id="artwork-img" class="artwork hidden" alt="Album cover" />
+          <div id="artwork-placeholder" class="artwork artwork-placeholder">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M9 18V5l12-2v13" />
+              <circle cx="6" cy="18" r="3" />
+              <circle cx="18" cy="16" r="3" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- Track Metadata Block -->
+        <div id="meta-block" class="meta-block">
+          <div id="mini-art-wrap" class="mini-art-wrap">
+            <img id="mini-art-img" class="mini-art hidden" alt="Album thumbnail" />
+            <div id="mini-art-fallback" class="mini-art mini-art-fallback">♪</div>
+          </div>
+          <div class="meta-text">
+            <div class="meta-kicker-row">
+              <span id="paused-pill" class="paused-pill">❚❚ PAUSED</span>
+              <span id="track-artist-top" class="track-artist-top">Ready to Cast</span>
+            </div>
+            <h1 id="track-title" class="track-title">lyrics-it</h1>
+            <div id="track-artist" class="track-artist">Ready to Cast</div>
+            <div id="track-album" class="track-album hidden"></div>
+            <!-- Terminal key-value metadata -->
+            <div class="term-meta">
+              <div><span class="term-key">artist:</span> <span id="term-artist">Ready to Cast</span></div>
+              <div><span class="term-key">track:</span>  <span id="term-track">lyrics-it</span></div>
+              <div id="term-album-row" class="hidden"><span class="term-key">album:</span>  <span id="term-album"></span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Terminal Bottom-Right Up Next Mirror -->
+        <aside id="term-up-next" class="term-up-next hidden" aria-label="Up Next">
+          <div class="term-up-next-head">
+            <span>UP NEXT</span>
+            <span id="term-up-next-dur"></span>
+          </div>
+          <div class="term-up-next-row">
+            <img id="term-up-next-art" class="term-up-next-art hidden" alt="" />
+            <div id="term-up-next-art-fallback" class="term-up-next-art up-next-art-fallback">♪</div>
+            <span id="term-up-next-line" class="term-up-next-line"></span>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Synchronized Lyrics Stage -->
+      <section id="lyrics-panel" class="lyrics-panel hidden">
+        <div id="lyrics-viewport" class="lyrics-viewport">
+          <div id="lyrics-list" class="lyrics-list"></div>
+        </div>
+      </section>
+
+      <!-- Footer / Transport HUD + Progress / Wave Bar + Tmux Bar -->
+      <footer id="player-footer" class="player-footer">
+        <div id="controls-hud" class="controls-hud" aria-label="Playback controls">
+          <button type="button" id="hud-prev" class="hud-btn" aria-label="Previous">⏮</button>
+          <button type="button" id="hud-play" class="hud-btn hud-btn-primary" aria-label="Play or Pause">▶</button>
+          <button type="button" id="hud-next" class="hud-btn" aria-label="Next">⏭</button>
+        </div>
+
+        <div id="progress-row" class="progress-row">
+          <span id="tmux-state" class="tmux-state">PLAYING</span>
+          <span id="time-elapsed" class="time-label">0:00</span>
+
+          <div id="progress-track-wrap" class="progress-track-wrap">
+            <div id="wave-bar" class="wave-bar" aria-hidden="true"></div>
+            <div id="classic-bar" class="classic-bar">
+              <div id="classic-fill" class="classic-fill"></div>
+            </div>
+          </div>
+
+          <span id="time-remaining" class="time-label">-0:00</span>
+          <span id="tmux-hints" class="tmux-hints">[Space] pause  [1-7] visuals</span>
+        </div>
+      </footer>
     </div>
 
-    <section class="left-panel">
-      <div class="artwork-wrap">
-        <img id="artwork-img" class="artwork hidden" alt="Album cover" />
-        <div id="artwork-placeholder" class="artwork artwork-placeholder">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-            <path d="M9 18V5l12-2v13" />
-            <circle cx="6" cy="18" r="3" />
-            <circle cx="18" cy="16" r="3" />
-          </svg>
-        </div>
+    <!-- Interactive TV Studio Demo Dock (visible ONLY in ?demo=1 browser preview) -->
+    <div id="demo-dock" class="demo-dock hidden" role="toolbar" aria-label="TV Studio Demo Controls">
+      <div class="dock-row">
+        <span class="dock-label">Layout</span>
+        <button type="button" class="dock-btn" data-layout="split">Split</button>
+        <button type="button" class="dock-btn" data-layout="center">Center</button>
+        <button type="button" class="dock-btn" data-layout="cinema">Cinema</button>
+        <button type="button" class="dock-btn" data-layout="terminal">Terminal</button>
+        <span class="dock-sep"></span>
+        <span class="dock-label">Lyrics</span>
+        <button type="button" class="dock-btn" data-lyrics="karaoke">Karaoke</button>
+        <button type="button" class="dock-btn" data-lyrics="wordBox">Word Box</button>
+        <button type="button" class="dock-btn" data-lyrics="sentenceBox">Sentence Box</button>
+        <button type="button" class="dock-btn" data-lyrics="typewriter">Typewriter</button>
+        <button type="button" class="dock-btn" data-lyrics="liquidSweep">Liquid</button>
+        <span class="dock-sep"></span>
+        <span class="dock-label">Surface</span>
+        <button type="button" class="dock-btn" data-surface="clean">Clean</button>
+        <button type="button" class="dock-btn" data-surface="glass">Glass</button>
+        <button type="button" class="dock-btn" data-surface="cyberpunk">Cyber</button>
       </div>
-
-      <div class="meta-stack">
-        <div id="track-artist" class="track-artist">Ready to Cast</div>
-        <h1 id="track-title" class="track-title">lyrics-it</h1>
-        <div id="track-album" class="track-album hidden"></div>
+      <div class="dock-row">
+        <span class="dock-label">Visual</span>
+        <button type="button" class="dock-btn" data-viz="auto">Auto</button>
+        <button type="button" class="dock-btn" data-viz="albumArt">1 Art</button>
+        <button type="button" class="dock-btn" data-viz="vinyl">2 Vinyl</button>
+        <button type="button" class="dock-btn" data-viz="waves">3 Waves</button>
+        <button type="button" class="dock-btn" data-viz="barsAndWaves">4 Bars</button>
+        <button type="button" class="dock-btn" data-viz="galaxy">5 Galaxy</button>
+        <button type="button" class="dock-btn" data-viz="stickCrew">6 Crew</button>
+        <button type="button" class="dock-btn" data-viz="cubes">7 Cubes</button>
+        <button type="button" class="dock-btn" data-viz="off">0 Off</button>
+        <span class="dock-sep"></span>
+        <button type="button" id="dock-bar-btn" class="dock-btn">Bar: Wave</button>
+        <button type="button" id="dock-theme-btn" class="dock-btn">Theme</button>
+        <button type="button" id="dock-play" class="dock-btn">Pause</button>
+        <button type="button" id="dock-file-btn" class="dock-btn">Audio</button>
+        <button type="button" id="dock-mic-btn" class="dock-btn">Mic</button>
+        <button type="button" id="dock-fs-btn" class="dock-btn">FS</button>
+        <input id="dock-file-input" type="file" accept="audio/*" class="hidden" />
       </div>
-
-      <div class="progress-block">
-        <div class="progress-track">
-          <div id="progress-fill" class="progress-fill"></div>
-        </div>
-        <div class="progress-times">
-          <span id="time-elapsed">0:00</span>
-          <span id="time-remaining">-0:00</span>
-        </div>
-      </div>
-    </section>
-
-    <section id="lyrics-panel" class="right-panel hidden">
-      <div id="lyrics-viewport" class="lyrics-viewport">
-        <div id="lyrics-list" class="lyrics-list"></div>
-      </div>
-    </section>
-
-    <div id="demo-dock" class="demo-dock hidden" role="toolbar" aria-label="Visualizer controls">
-      <button type="button" class="dock-btn" data-viz="bars">1 Bars &amp; Waves</button>
-      <button type="button" class="dock-btn" data-viz="oscilloscope">2 Oscilloscope</button>
-      <button type="button" class="dock-btn" data-viz="alchemy">3 Alchemy</button>
-      <button type="button" class="dock-btn" data-viz="storm">4 Rock Storm</button>
-      <button type="button" class="dock-btn" data-viz="off">0 Off</button>
-      <span class="dock-sep"></span>
-      <button type="button" id="dock-play" class="dock-btn">Pause</button>
-      <button type="button" id="dock-file-btn" class="dock-btn">Load Audio</button>
-      <button type="button" id="dock-mic-btn" class="dock-btn">Live Mic</button>
-      <button type="button" id="dock-fs-btn" class="dock-btn">Fullscreen</button>
-      <input id="dock-file-input" type="file" accept="audio/*" class="hidden" />
     </div>
   </main>
 
